@@ -2,7 +2,8 @@ package goclikit
 
 // settings is what the [Option] values assemble before [Execute] runs.
 type settings struct {
-	notFound NotFoundFunc
+	notFound      NotFoundFunc
+	textFileFlags []string
 }
 
 // Option adjusts what [Execute] does beyond running the command tree.

@@ -111,6 +111,7 @@ failure of the program as its own exit 1.
 | What a not-found should tell someone to run | `WithRecoveryHints`, `WithNotFound` | the recovery-hints annotation, and the tool's classifier |
 | Which trace an API request is recorded under | `Execute`, `TraceForwardingTransport` | `TRACEPARENT`, `TRACESTATE` and `BAGGAGE`, and each request's context |
 | How the tool updates itself, and says when it is behind | `UpdateCommand`, `Execute`, `StartsNoUpdateCheck` | goselfupdate's config, the repository's releases, and the no-update-check annotation |
+| How long text reaches a flag without quoting it | `WithTextFileFlags` | the flag names the tool passes, and each command's local flags |
 
 ## `ErrUsage` — a typing mistake exits 2, and a command that ran and failed exits 1
 
@@ -432,6 +433,37 @@ exec that cuts the request off spends the interval and prints no notice:
 ```go
 root.AddCommand(goclikit.StartsNoUpdateCheck(tuiCmd))
 ```
+
+## `WithTextFileFlags` — long text comes from a file, never from a quoted argument
+
+```go
+err := goclikit.Execute(ctx, root, config, goclikit.WithTextFileFlags("description", "notes"))
+```
+
+```bash
+tool items create --title "Pick tile" --notes-file tile.md
+generate-notes | tool items edit 118 --notes-file -
+```
+
+Markdown quoted on the command line breaks on its first apostrophe. The usual
+way around that, `--notes "$(cat tile.md)"`, is the form a sandbox or command
+guard is likeliest to refuse. With this option, `Execute` gives every command
+that declares a local string flag of a named kind a `--<name>-file` twin. The
+twin reads the file, or stdin as `-`, and sets the flag. Help lists each twin
+beside its flag. No command file has to change.
+
+The twin reads its file while the flags parse. A required-flag check and a
+flag group therefore see the named flag as set. Trailing line breaks are
+dropped, as `"$(cat file)"` drops them. So a blank file sets the empty value.
+
+- `Execute` refuses a flag and its twin together, in either order, with exit 2.
+- An unreadable file exits 2 as well.
+- Where a command declares the twin itself, the command keeps its own.
+- On a TAB-completion request the twin reads nothing, so the shell never waits on stdin.
+
+One option, rather than a flag helper in each command file, keeps the spelling
+the same across every tool that uses it. Someone who used `--notes-file` in one
+tool guesses it in the next.
 
 ## One import, in `main` alone — dropping the package is an edit to one file
 

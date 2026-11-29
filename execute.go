@@ -192,6 +192,9 @@ func StartsNoUpdateCheck(cmd *cobra.Command) *cobra.Command {
 // caller that supplied [WithNotFound] and annotated its resource commands with
 // [WithRecoveryHints]. Without the option nothing about an error changes.
 //
+// A caller that supplied [WithTextFileFlags] gets a --<name>-file twin beside
+// each flag it named, on every command that declares one.
+//
 // Every command runs under ctx carrying the trace and baggage the CLI was
 // started under, read from TRACEPARENT, TRACESTATE and BAGGAGE with the W3C
 // propagators. [TraceForwardingTransport] sends them on each API request. With
@@ -206,6 +209,12 @@ func Execute(ctx context.Context, root *cobra.Command, config autoupdate.Config,
 		apply(&opts)
 	}
 	ctx = withInheritedTrace(ctx)
+
+	// Every command gets its twins, not only the resolved one, so the help of
+	// any command lists them.
+	if len(opts.textFileFlags) > 0 {
+		giveTextFileFlags(root, opts.textFileFlags, completionRequested(commandLineArgs()))
+	}
 
 	target, rest, findErr := resolveTarget(root)
 	config.Suppress = config.Suppress || lineStartsNoCheck(target, findErr, commandLineArgs())
