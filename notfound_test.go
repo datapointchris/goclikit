@@ -211,8 +211,8 @@ func TestANotFoundWithNoSubjectIsUntouched(t *testing.T) {
 	}
 }
 
-// The ten CLIs that never adopt this pass no option, and nothing about their
-// errors may change.
+// When a CLI passes no WithNotFound option to Execute, its errors reach it
+// unchanged. The rewrite is opt-in, so leaving the option out costs nothing.
 func TestWithoutTheOptionNothingChanges(t *testing.T) {
 	withArgs(t, "projects", "items", "show", "1")
 	cause := missing("item 1 not found")
