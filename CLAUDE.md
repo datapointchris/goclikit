@@ -1,12 +1,13 @@
 # goclikit — Claude Code instructions
 
 A public Go library, not a CLI. There is no `main` package and nothing to
-install; it ships as git tags and is consumed by the cobra tools in `~/tools/`
-and the CLI modules under `~/webapps/`.
+install. It ships as git tags, and any cobra CLI whose `go.mod` requires it is
+a consumer.
 
 This one is written to be used by strangers. Treat the exported API, the README
 and the godoc as the product — a change that is merely convenient for the
-internal consumers is not automatically right. `go list -m all` names them.
+internal consumers is not automatically right. § Releasing gives the command
+that lists them.
 
 ## Layout
 
@@ -151,10 +152,11 @@ checks run before the tag exists rather than after it.
 the API is settled enough to promise compatibility.
 
 Then bump the consumers, which are whatever declares the module rather than a
-list that goes stale here:
+list that goes stale here. A consumer's `go.mod` may sit at its repo's root or
+in a subdirectory such as `cli/`, so the search walks every depth:
 
 ```bash
-rg -l datapointchris/goclikit ~/tools/*/go.mod ~/webapps/*/cli/go.mod
+rg -l --glob go.mod datapointchris/goclikit <directory holding your checkouts>
 ```
 
 ## Never write the breaking-change trailer in a commit message
