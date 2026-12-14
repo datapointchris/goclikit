@@ -92,9 +92,10 @@ func TestATabPressStartsNoUpdateCheckOnARootTakingArbitraryArguments(t *testing.
 	}
 }
 
-// Before each command had its help flag, Find read `--help` as taking a value.
-// It swallowed "list", resolved the line to the namespaced root, and the root
-// refused "list". `-h admin update` resolved to the root's own `update`.
+// Find reads a flag a command does not have as taking a value. A command
+// lacking its help flag at Find would read `--help list` as --help=list, and
+// the namespaced root would refuse the line. `-h admin update` would resolve to
+// the root's own `update`.
 func TestHelpBeforeASubcommandShowsThatSubcommandsHelp(t *testing.T) {
 	for _, line := range [][]string{{"--help", "list"}, {"-h", "admin", "update"}} {
 		root := AsNamespace(buildRoot())
@@ -369,9 +370,9 @@ func TestACallersFlagErrorFuncIsPreserved(t *testing.T) {
 }
 
 // `help` is a command and is on the list; `--help` is a flag, so it resolves to
-// an ordinary target and used to pass straight through. Cobra answers it by
-// printing, so nothing a notice is for ever happens — and a reader walking a
-// tool's help screens would fire one version check per screen.
+// an ordinary target that the list cannot catch. Cobra answers it by printing,
+// so nothing a notice is for ever happens — and a reader walking a tool's help
+// screens would fire one version check per screen.
 func TestTheHelpFlagIsSuppressed(t *testing.T) {
 	for _, args := range [][]string{
 		{"--help"},
