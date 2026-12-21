@@ -151,7 +151,7 @@ func explainCommandError(cmd *cobra.Command, rest []string, err error) error {
 	}
 	extra := ""
 	word := firstWord(cmd, rest)
-	if paths := append(commandsNamed(cmd, word), versionFlagNamed(cmd, word)...); len(paths) > 0 {
+	if paths := exactAlternatives(cmd, word); len(paths) > 0 {
 		if len(cmd.SuggestionsFor(word)) > 0 {
 			extra = "\n\t" + strings.Join(paths, "\n\t")
 		} else {
@@ -186,13 +186,20 @@ func explainCommandError(cmd *cobra.Command, rest []string, err error) error {
 func UnknownCommand(cmd *cobra.Command, word string) error {
 	refused := fmt.Errorf("unknown command %q for %q", word, cmd.CommandPath())
 	sections := make([]string, 0, 2)
-	names := append(commandSuggestions(cmd, word), commandsNamed(cmd, word)...)
-	names = append(names, versionFlagNamed(cmd, word)...)
+	names := append(commandSuggestions(cmd, word), exactAlternatives(cmd, word)...)
 	if len(names) > 0 {
 		sections = append(sections, suggestionBlock(names))
 	}
 	sections = append(sections, helpPointer(cmd))
 	return usageError{explained{err: refused, extra: "\n\n" + strings.Join(sections, "\n\n")}}
+}
+
+// exactAlternatives is every line offered for a word that names exactly
+// something other than one of cmd's subcommands: a command deeper in the tree,
+// then cmd's --version flag. Both a refused command line and [UnknownCommand]
+// offer these, so an alternative added here reaches both.
+func exactAlternatives(cmd *cobra.Command, word string) []string {
+	return append(commandsNamed(cmd, word), versionFlagNamed(cmd, word)...)
 }
 
 // commandsNamed is the full path of every command below cmd's own subcommands
