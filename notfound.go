@@ -113,7 +113,9 @@ func hintNotFound(cmd *cobra.Command, classify NotFoundFunc, err error) error {
 // resolves reports whether a hint's command names a command in root's tree. The
 // command starts with the program name, and [cobra.Command.Find] descends the
 // words after it. A word left over is an argument on a leaf, and names no
-// command on any command holding subcommands.
+// command on any command holding subcommands. Which leftovers are words rather
+// than flags or their values is [firstWord]'s reading, the same one a namespace
+// refuses a word by.
 func resolves(root *cobra.Command, hint string) bool {
 	_, line, ok := strings.Cut(hint, ": ")
 	words := strings.Fields(line)
@@ -124,5 +126,5 @@ func resolves(root *cobra.Command, hint string) bool {
 	if err != nil {
 		return false
 	}
-	return len(rest) == 0 || strings.HasPrefix(rest[0], "-") || !found.HasSubCommands()
+	return firstWord(found, rest) == "" || !found.HasSubCommands()
 }
