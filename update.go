@@ -66,7 +66,7 @@ the release's published checksums. No Go toolchain required.`, cfg.Binary),
 		Example: fmt.Sprintf("  %-*s  install the latest release in place of this binary\n"+
 			"  %s  report whether a newer release exists, installing nothing",
 			len(checkInvocation), invocation, checkInvocation),
-		Args:        noArgs,
+		Args:        cobra.NoArgs,
 		Annotations: map[string]string{NoUpdateCheckAnnotation: ""},
 		// The command writes its own failures in the ✓/✗ format below, so
 		// neither cobra nor the caller's main should print them again.
@@ -93,16 +93,6 @@ the release's published checksums. No Go toolchain required.`, cfg.Binary),
 		"report whether an update is available without installing it")
 
 	return cmd
-}
-
-// noArgs refuses an argument by saying the command takes none. cobra.NoArgs
-// words it as a mistyped subcommand, and update has none.
-func noArgs(cmd *cobra.Command, args []string) error {
-	if len(args) == 0 {
-		return nil
-	}
-	path := cmd.CommandPath()
-	return UsageError(fmt.Errorf("%s takes no arguments; run '%s --help' for usage", path, path))
 }
 
 func report(ctx context.Context, out io.Writer, cfg goselfupdate.Config, opts Options, result goselfupdate.Result) {
