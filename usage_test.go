@@ -164,19 +164,18 @@ func TestTheCommandPointerIsNotAddedWhenCobraPrintsItAlready(t *testing.T) {
 	}
 }
 
-// Cobra's own suggestion block is left alone, so the two halves of a mistyped
-// command line read alike rather than gaining a second "Did you mean".
+// Cobra's own message is kept whole and followed by the pointer alone, one
+// blank line below it, so its suggestion block never gains a second beside it.
+// The message is read from cobra's Find, because its wording is cobra's.
 func TestAnUnknownCommandKeepsCobrasOwnSuggestion(t *testing.T) {
-	message := messageOf(t, searchRoot(), "sarch")
+	_, _, refusal := searchRoot().Find([]string{"sarch"})
+	if refusal == nil {
+		t.Fatal("cobra's Find accepted a mistyped command")
+	}
 
-	if got := strings.Count(message, "Did you mean this?"); got != 1 {
-		t.Errorf("expected one suggestion block, got %d:\n%s", got, message)
-	}
-	if !strings.Contains(message, "\tsearch") {
-		t.Errorf("cobra's own suggestion was lost:\n%s", message)
-	}
-	if strings.Contains(message, "\n\n\n") {
-		t.Errorf("cobra's trailing newline and the suffix left a two-line gap:\n%q", message)
+	want := strings.TrimRight(refusal.Error(), "\n") + "\n\nRun 'demo --help' for usage."
+	if message := messageOf(t, searchRoot(), "sarch"); message != want {
+		t.Errorf("message is %q, want %q", message, want)
 	}
 }
 
