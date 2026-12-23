@@ -6,6 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/datapointchris/goselfupdate v0.11.0
+	github.com/datapointchris/gotermboard v0.61.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	go.opentelemetry.io/contrib/propagators/envcar v0.72.0

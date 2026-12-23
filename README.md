@@ -19,8 +19,8 @@ go get github.com/datapointchris/goclikit
 ```
 
 It needs the Go version its `go.mod` declares, or newer. It brings cobra,
-goselfupdate and OpenTelemetry's propagators with it, and a program's `main`
-imports the first two.
+goselfupdate, OpenTelemetry's propagators and gotermboard's control-sequence
+stripper with it, and a program's `main` imports the first two.
 
 ## Starting from scratch
 

@@ -110,21 +110,23 @@ would be wrong.
 
 ## Testing
 
-`Execute` reads `os.Args` when the root carries no parsed args, which is the
-only way to drive both the `Find` and the cobra run from one place. `withArgs`
-in `execute_test.go` sets and restores it; every `Execute` test goes through it.
+`Execute` resolves the command from `os.Args`, whatever args the root carries.
+Setting `os.Args` is therefore the only way to drive both the `Find` and the
+cobra run from one place. `withArgs` in `execute_test.go` sets and restores it;
+every `Execute` test goes through it.
 
 `UpdateCommand` is exercised through `--check`, never through a real update —
 the install path resolves the *running* executable, which under test is the
 test binary.
 
 **The not-found and namespace tests each pin one decision the obvious
-implementation gets wrong.** The comment above each test in `notfound_test.go`
-and `namespace_test.go` names that decision, and a test whose setup looks
-arbitrary says why it is that way there. Read it before simplifying a fixture,
-because several pass for the wrong reason once their setup is tidied. Each
-failed alone under the mutation that reverses its decision before it was
-trusted. A new test of either kind carries its decision in the same place.
+implementation gets wrong.** Where a test's name in `notfound_test.go` or
+`namespace_test.go` does not state that decision, the comment above it does. A
+test whose setup looks arbitrary says why in a comment too. Read both before
+simplifying a fixture, because several pass for the wrong reason once their
+setup is tidied. Each failed alone under the mutation that reverses its
+decision before it was trusted. A new test of either kind states its decision
+in its name or in the comment above it.
 
 **A fix for a fault seen in a consumer is run in that consumer before it
 lands.** The roots this suite assembles in-package are one shape of caller.

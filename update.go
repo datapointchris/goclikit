@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/goselfupdate"
+	"github.com/datapointchris/gotermboard/terminalcontrol"
 )
 
 // ErrReported marks an error as already written to stderr. It wraps every error
@@ -80,7 +81,7 @@ the release's published checksums. No Go toolchain required.`, cfg.Binary),
 
 			result, err := run(cmd.Context(), cfg)
 			if err != nil {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "✗ %s update failed: %s\n", cfg.Binary, err)
+				printStripped(cmd.ErrOrStderr(), "✗ %s update failed: %s\n", cfg.Binary, err)
 				return fmt.Errorf("%w: %w", ErrReported, err)
 			}
 
@@ -95,16 +96,24 @@ the release's published checksums. No Go toolchain required.`, cfg.Binary),
 	return cmd
 }
 
+// printStripped formats a line and writes it without its terminal control
+// sequences. A release tag, a commit subject and an error quoting a server's
+// reply are remote text, and one holding an escape sequence could otherwise set
+// the clipboard or hide and fake the lines around it.
+func printStripped(out io.Writer, format string, args ...any) {
+	_, _ = io.WriteString(out, terminalcontrol.Strip(fmt.Sprintf(format, args...)))
+}
+
 func report(ctx context.Context, out io.Writer, cfg goselfupdate.Config, opts Options, result goselfupdate.Result) {
 	if !result.UpdateAvailable() {
-		_, _ = fmt.Fprintf(out, "✓ %s already at latest: %s\n", cfg.Binary, result.To)
+		printStripped(out, "✓ %s already at latest: %s\n", cfg.Binary, result.To)
 		return
 	}
 
 	if result.Applied {
-		_, _ = fmt.Fprintf(out, "✓ %s updated: %s → %s\n", cfg.Binary, result.From, result.To)
+		printStripped(out, "✓ %s updated: %s → %s\n", cfg.Binary, result.From, result.To)
 	} else {
-		_, _ = fmt.Fprintf(out, "✓ %s update available: %s → %s\n", cfg.Binary, result.From, result.To)
+		printStripped(out, "✓ %s update available: %s → %s\n", cfg.Binary, result.From, result.To)
 	}
 
 	if opts.SkipChangelog {
@@ -119,6 +128,6 @@ func report(ctx context.Context, out io.Writer, cfg goselfupdate.Config, opts Op
 	_, _ = fmt.Fprintln(out)
 	_, _ = fmt.Fprintln(out, "Changes:")
 	for _, subject := range subjects {
-		_, _ = fmt.Fprintf(out, "  • %s\n", subject)
+		printStripped(out, "  • %s\n", subject)
 	}
 }
