@@ -138,7 +138,7 @@ cobra's text. That wrapper also says what cobra leaves out:
 
 ```text
 $ tool answer only-a-key
-accepts 2 arg(s), received 1
+error: accepts 2 arg(s), received 1
 
 Usage: tool answer <key> <n> [flags]
 Run 'tool answer --help' for usage.
