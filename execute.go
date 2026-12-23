@@ -43,7 +43,9 @@ func (u usageError) Unwrap() []error { return []error{ErrUsage, u.err} }
 // mutually-exclusive-flag rule a command validates in RunE. An [cobra.Command.Args]
 // validator needs no mark, because [Execute] classifies whatever it refuses. A
 // validator marks its refusal only to keep its own wording, which then reaches
-// the caller unchanged.
+// the caller unchanged. The exception is a line giving no arguments, where the
+// command or the root sets SilenceUsage: it is answered with the command's help
+// instead.
 //
 //	RunE: func(cmd *cobra.Command, args []string) error {
 //		if all && len(names) > 0 {

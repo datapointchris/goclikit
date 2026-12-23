@@ -134,7 +134,8 @@ would make a caller printing `error:` emit
 
 An argument refusal is told apart by where it came from. `Execute` wraps the
 validator of the command it is about to run, so classifying it reads none of
-cobra's text. That wrapper also says what cobra leaves out:
+cobra's text. Where the command or the root sets `SilenceUsage`, that wrapper
+also says what cobra leaves out:
 
 ```text
 $ tool answer only-a-key
@@ -144,10 +145,14 @@ Usage: tool answer <key> <n> [flags]
 Run 'tool answer --help' for usage.
 ```
 
-A command given none of the arguments it needs prints its help on stderr
+There, a command given none of the arguments it needs prints its help on stderr
 instead, and returns an error marked `ErrReported` as well, so `main` prints
-nothing more. A validator that marks its own refusal with `UsageError` keeps its
-wording.
+nothing more. That help also replaces the wording of a validator that marks its
+own refusal with `UsageError`. Given at least one argument, such a validator
+keeps its wording.
+
+Where neither sets `SilenceUsage`, cobra prints its own usage block. The refusal
+is still marked `ErrUsage`, and neither the usage lines nor the help is added.
 
 Cobra's `NoArgs` calls a word on a command with no subcommands an unknown
 command, as though the command had subcommands to choose from. `Execute` words

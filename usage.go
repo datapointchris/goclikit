@@ -80,10 +80,11 @@ func explainFlagError(cmd *cobra.Command, err error) error {
 // how the line was typed.
 //
 // A line giving none of the arguments is answered with the command's help, on
-// stderr: someone who typed the bare command is asking how it is called. A
-// validator that marked its own refusal with [UsageError] chose its words, so
-// it keeps them. Where the CLI lets cobra print the usage after an error,
-// cobra's usage is the explanation, and only the mark is added.
+// stderr: someone who typed the bare command is asking how it is called. That
+// holds even for a validator that marked its own refusal with [UsageError].
+// Given an argument, such a validator chose its words, so it keeps them. Where
+// the CLI lets cobra print the usage after an error, cobra's usage is the
+// explanation, and only the mark is added.
 //
 // Cobra's NoArgs calls a word on a command with no subcommands an unknown
 // command, which names a subcommand that command never had. That refusal is
