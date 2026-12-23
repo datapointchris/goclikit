@@ -32,7 +32,10 @@ const NamespaceAnnotation = "goclikit.namespace"
 // The first two need a run function. AsNamespace gives cmd one where it has
 // none of its own, so a tree driven by cobra's own Execute answers them too, as
 // a test building the tree directly does. Execute gives one to a namespace
-// whose annotation a CLI writes itself. The third needs Execute.
+// whose annotation a CLI writes itself. The third needs Execute. So does the
+// second on a root that declares no Args: cobra's root validator refuses the
+// word before the run function is reached, and only Execute marks that refusal
+// [ErrUsage].
 //
 // Annotations are not inherited, so each namespace in a tree is marked, the
 // root included where it is one.

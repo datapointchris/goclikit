@@ -271,11 +271,17 @@ its first argument would break it. Annotations are not inherited, so each
 namespace is marked, the root included where it is one.
 
 `AsNamespace` gives the namespace a run function where it has none. A
-consumer's tests drive the tree through cobra's own `Execute`, and there a bare
-namespace and an unknown word are answered exactly as in the shipped binary.
-Only a word typed with an unknown flag or with `--help` needs
-`goclikit.Execute`. For an annotation written by hand, `Execute` installs the
-run function on the command it resolved, which is the one cobra runs.
+consumer's tests drive the tree through cobra's own `Execute`. There a bare
+namespace, and an unknown word on a namespace below the root, are answered
+exactly as in the shipped binary. These need `goclikit.Execute`:
+
+- A word typed with an unknown flag or with `--help`.
+- An unknown word on a marked root that declares no `Args`. Cobra's root
+  validator refuses it before the run function is reached. The error then
+  carries neither the `ErrUsage` mark nor the pointer.
+
+For an annotation written by hand, `Execute` installs the run function on the
+command it resolved, which is the one cobra runs.
 
 A namespace keeps a run function of its own. `UnknownCommand` is the refusal it
 returns, carrying the near subcommands by the same rule, and the pointer:
