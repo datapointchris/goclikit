@@ -11,17 +11,12 @@ that lists them.
 
 ## Layout
 
-| Path | Holds |
-| --- | --- |
-| `doc.go` | The package doc: what a consumer's `main` gets |
-| `execute.go` | `Execute`, the target resolution, the update suppression list |
-| `update.go` | `UpdateCommand` and `ErrReported` |
-| `usage.go` | Flag suggestions, the help pointer, the edit distance |
-| `notfound.go` | The recovery-hint annotation and the classifier seam |
-| `namespace.go` | The namespace annotation, and the run function and flag-error refusal `Execute` gives a marked command |
-| `trace.go` | The trace `Execute` extracts from the environment, and `TraceForwardingTransport` |
-| `options.go` | `Option` and `WithNotFound` |
-| `args.go` | `os.Args` without the program name |
+The package is one flat directory. `doc.go` says what a consumer's `main` gets.
+This lists every exported function, type, constant and variable beside its file:
+
+```bash
+rg '^(func|type|const|var) [A-Z]' --glob '*.go' --glob '!*_test.go'
+```
 
 ## The constraint every feature is designed against
 
