@@ -88,8 +88,11 @@ nobody can leave is one nobody can disagree with.
 - **Baggage passes through whole, and goclikit names none of its members.** A
   CLI adding a member of its own wraps the transport with its own
   `RoundTripper`, which sets it on the request's context first.
-- **`go.mod` declares the Go floor and CI tests against it**, reading the
-  version from the file rather than repeating it.
+- **`go.mod` declares the Go floor on its `go` line and the Go that CI installs
+  on its `toolchain` line.** The floor says which Go a consumer needs, so
+  raising it shuts callers out. CI reads the file rather than repeating a
+  version. No job tests at the floor, so a green run does not prove that the
+  module works there.
 
 ## There is no zero-dependency rule here
 
