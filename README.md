@@ -202,9 +202,9 @@ is why two CLIs sharing one bootstrap answer the same mistake differently.
 `Execute` puts the pointer in the error on a silenced command, so every tool
 prints it exactly once.
 
-Cobra compares an unknown word with the root's own subcommands only. A word
-that names a real command further down gets that command's full path, in the
-same block:
+Cobra compares an unknown word with the root's own subcommands only. Where the
+root sets `SilenceErrors`, a word that names a real command further down gets
+that command's full path, in the same block:
 
 ```text
 $ tool initiatives
@@ -218,11 +218,16 @@ Run 'tool --help' for usage.
 
 Only an exact name or alias is offered there, because an edit distance read
 across the whole tree would offer commands nobody meant. A namespace refusing a
-word looks below itself the same way. Hidden and deprecated commands are never
-offered, and `DisableSuggestions` turns this off with the rest.
+word looks below itself the same way, whether or not errors are silenced. Hidden
+and deprecated commands are never offered, and `DisableSuggestions` turns this
+off with the rest.
 
 Cobra gives a command with a `Version` a `--version` flag and no `version`
-subcommand. So `tool version` is refused, and the block offers `tool --version`.
+subcommand. So `tool version` is refused, and where the root sets
+`SilenceErrors` the block offers `tool --version`.
+
+A root that leaves `SilenceErrors` unset has cobra print the refusal before
+`Execute` sees it, so `Execute` adds neither offer to it.
 
 A caller's own `FlagErrorFunc` still runs first, and its error type survives
 `errors.As`. The added prose is a suffix, so `errors.Is` and `errors.As` still
