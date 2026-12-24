@@ -221,6 +221,32 @@ func TestAWordWithHelpIsRefusedOnANamespace(t *testing.T) {
 	}
 }
 
+// Cobra's help command prints the help of the namespace its words reach and
+// exits 0, for a word the namespace never matched. The root without Args is
+// the one cobra's own lookup refuses, which its help command still answers
+// with exit 0, so that refusal cannot stand in for this one.
+func TestAWordAfterTheHelpCommandIsRefusedOnANamespace(t *testing.T) {
+	rootWithoutArgs := func() *cobra.Command {
+		root := namespacedRoot()
+		root.Args = nil
+		return root
+	}
+	for _, c := range []struct {
+		args []string
+		root func() *cobra.Command
+	}{
+		{[]string{"help", "admin", "uodate"}, flaggedNamespacedRoot},
+		{[]string{"help", "sarch"}, flaggedNamespacedRoot},
+		{[]string{"help", "-o", "x", "sarch"}, flaggedNamespacedRoot},
+		{[]string{"help", "sarch"}, rootWithoutArgs},
+	} {
+		withArgs(t, c.args...)
+		if err := execute(t, c.root()); !errors.Is(err, ErrUsage) {
+			t.Errorf("%v: error is not ErrUsage: %v", c.args, err)
+		}
+	}
+}
+
 // Help on the namespace itself, on a subcommand it matched, on a group that is
 // not marked, or with the only word after a --, is still the help that was
 // asked for.
@@ -242,6 +268,9 @@ func TestHelpWithNoUnmatchedWordStillPrints(t *testing.T) {
 		{"after a double dash", []string{"admin", "--help", "--", "uodate"}, flaggedNamespacedRoot},
 		{"an unmarked group", []string{"group", "lst", "--help"}, unmarked},
 		{"cobra's own completion command", []string{"completion", "zsh", "--help"}, flaggedNamespacedRoot},
+		{"the help command alone", []string{"help"}, flaggedNamespacedRoot},
+		{"the help command on the namespace", []string{"help", "admin"}, flaggedNamespacedRoot},
+		{"the help command on a matched subcommand", []string{"help", "admin", "update"}, flaggedNamespacedRoot},
 	} {
 		withArgs(t, c.args...)
 		root := c.root()

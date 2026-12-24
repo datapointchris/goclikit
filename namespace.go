@@ -28,11 +28,14 @@ const NamespaceAnnotation = "goclikit.namespace"
 //     --help, it refuses the word as well. Cobra parses flags and answers
 //     --help before it validates arguments, so it would report the flag or
 //     print the namespace's help, and never mention the word.
+//   - Behind cobra's help command, as in `help admin uodate`, it refuses the
+//     word as well. That command prints the help of the namespace its words
+//     reach and succeeds.
 //
 // The first two need a run function. AsNamespace gives cmd one where it has
 // none of its own, so a tree driven by cobra's own Execute answers them too, as
 // a test building the tree directly does. Execute gives one to a namespace
-// whose annotation a CLI writes itself. The third needs Execute. So does the
+// whose annotation a CLI writes itself. The last two need Execute. So does the
 // second on a root that declares no Args: cobra's root validator refuses the
 // word before the run function is reached, and only Execute marks that refusal
 // [ErrUsage].
@@ -87,6 +90,32 @@ func refuseWordWithHelp(cmd *cobra.Command, rest []string) error {
 	}
 	if word := firstWord(cmd, rest); word != "" {
 		return UnknownCommand(cmd, word)
+	}
+	return nil
+}
+
+// refuseWordAfterHelp answers `help <words>` for a word that names no
+// subcommand of the namespace the words reach, and returns nil where they reach
+// a command or no namespace. cmd is the command cobra's Find resolved the line
+// to, and rest is what it left.
+//
+// Cobra's help command looks its words up from the root and prints the help of
+// whatever that reached. A namespace takes any arguments, so the lookup stops
+// at it with the word left over, and the namespace's help prints with exit 0.
+// Whoever typed it reads that screen as the help for a command that does not
+// exist. Find's own error is not consulted: on a root that declares no Args it
+// refuses the word, and cobra's help command reads that as an unknown topic and
+// still exits 0.
+func refuseWordAfterHelp(root, cmd *cobra.Command, rest []string) error {
+	if cmd == nil || cmd.Parent() != root || cmd.Name() != "help" {
+		return nil
+	}
+	reached, words, _ := root.Find(rest)
+	if reached == nil || !isNamespace(reached) {
+		return nil
+	}
+	if word := firstWord(reached, words); word != "" {
+		return UnknownCommand(reached, word)
 	}
 	return nil
 }

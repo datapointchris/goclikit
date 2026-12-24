@@ -264,6 +264,8 @@ validates arguments, so `tool admin uodate --json` would otherwise answer
 A word typed with `--help` is refused too. Cobra answers `--help` before it
 validates arguments, so `tool admin uodate --help` would print the help for
 `tool admin` and exit 0. The reader would take it for help on `uodate`.
+`tool help admin uodate` is refused for the same reason. Cobra's `help` command
+prints the help of the namespace its words reach, and exits 0.
 
 A namespace is declared, never inferred. Having subcommands does not make a
 command a namespace, since a group may take arguments of its own, and refusing

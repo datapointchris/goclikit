@@ -227,6 +227,9 @@ func Execute(ctx context.Context, root *cobra.Command, config autoupdate.Config,
 		if refused := refuseWordWithHelp(target, rest); refused != nil {
 			return refused
 		}
+		if refused := refuseWordAfterHelp(root, target, rest); refused != nil {
+			return refused
+		}
 	}
 
 	// For a namespace whose annotation a CLI writes itself, which AsNamespace
