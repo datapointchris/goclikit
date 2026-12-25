@@ -97,18 +97,20 @@ func TestAFlagErrorWithNoNearMatchStillNamesTheNextCommand(t *testing.T) {
 	}
 }
 
-// Someone typing `--all` on a command whose root carries `--api` gets no guess,
-// because two substitutions left one letter of what they typed. `--lmt` keeps
-// every letter in `--limit` and is still answered with it.
-func TestANearFlagKeepsMostOfWhatWasTyped(t *testing.T) {
-	root := searchRoot()
-	root.PersistentFlags().String("api", "", "the server to ask")
-
-	if message := messageOf(t, root, "search", "--all"); strings.Contains(message, "--api") {
-		t.Errorf("--all was answered with --api:\n%s", message)
-	}
-	if message := messageOf(t, searchRoot(), "search", "--lmt"); !strings.Contains(message, "--limit") {
-		t.Errorf("--lmt was not answered with --limit:\n%s", message)
+// Two edits reach every one of these names, so the edits alone would offer all
+// three. Only `limit` shares enough of its letters with what was typed.
+func TestANearNameIsSimilarToWhatWasTypedNotJustFewEditsAway(t *testing.T) {
+	for _, c := range []struct {
+		typed, name string
+		want        bool
+	}{
+		{"lmt", "limit", true},
+		{"all", "api", false},
+		{"job", "json", false},
+	} {
+		if got := near(c.typed, c.name, 2); got != c.want {
+			t.Errorf("near(%q, %q, 2) = %v, want %v", c.typed, c.name, got, c.want)
+		}
 	}
 }
 

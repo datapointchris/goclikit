@@ -297,18 +297,28 @@ func suggestionDistance(cmd *cobra.Command) (int, bool) {
 }
 
 // near reports whether typed is close enough to name to offer it: a prefix of
-// it, or within distance edits that keep more than half of what was typed. It
-// is the one rule both halves of a mistyped command line are answered by here.
+// it, or within distance edits and similar enough. It is the one rule both
+// halves of a mistyped command line are answered by here.
 //
-// The edits alone would offer `--api` for `--all`: two substitutions leave a
-// three-letter word one letter of its own. `--lmt` is two insertions from
-// `--limit` and keeps all three letters, so it is still offered. Click and
-// argparse draw the same line through difflib's similarity ratio.
+// Similar enough is a ratio of at least 0.6, where the ratio is twice the
+// letters the two share in order over their combined length. That is the
+// cutoff Click and argparse apply to difflib's ratio, which counts shared
+// letters the same way for words this short.
+//
+// The edits alone would offer `--api` for `--all` (ratio 0.33) and `--json` for
+// `--job` (0.57): two edits turn a three-letter word into either. `--lmt` is
+// two insertions from `--limit` and keeps all three letters (0.75), so it is
+// still offered.
 func near(typed, name string, distance int) bool {
 	if strings.HasPrefix(strings.ToLower(name), strings.ToLower(typed)) {
 		return true
 	}
-	return editDistance(typed, name) <= distance && 2*lettersKept(typed, name) > len([]rune(typed))
+	if editDistance(typed, name) > distance {
+		return false
+	}
+	// 2*kept/total >= 0.6, kept in integers.
+	total := len([]rune(typed)) + len([]rune(name))
+	return 20*lettersKept(typed, name) >= 6*total
 }
 
 // lettersKept is how many letters of typed appear in name in the same order,

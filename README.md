@@ -185,10 +185,12 @@ ancestry, so setting them on the root reaches every command, as it does for
 cobra. One rule then answers a mistyped flag and a mistyped command on the same
 line.
 
-Within those edits, a name is offered only where it keeps more than half of
-the typed letters, in order. `--all` is two edits from `--api` and keeps one
-letter, so it gets no guess. `--lmt` keeps all three in `--limit`, so it does.
-Click and argparse draw the same line with difflib's similarity ratio. Cobra's
+Within those edits, a name is offered only where the two are similar enough.
+The ratio is twice the letters they share in order over their combined length,
+and it has to reach 0.6, the cutoff Click and argparse apply to difflib's ratio.
+`--all` is two edits from `--api` but scores 0.33, so it gets no guess.
+`--job` is two edits from `--json` but scores 0.57, so it gets none either.
+`--lmt` keeps all three letters in `--limit` and scores 0.75, so it does. Cobra's
 own root validator applies the edits alone, so an unknown root command can
 still be offered a name it shares one letter with.
 
