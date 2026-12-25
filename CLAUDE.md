@@ -11,12 +11,19 @@ that lists them.
 
 ## Layout
 
-The package is one flat directory. `doc.go` says what a consumer's `main` gets.
-This lists every exported function, type, constant and variable beside its file:
+The root package is one flat directory. `doc.go` says what a consumer's `main`
+gets. This lists every exported function, type, constant and variable beside
+its file, the subpackage's included:
 
 ```bash
 rg '^(func|type|const|var) [A-Z]' --glob '*.go' --glob '!*_test.go'
 ```
+
+`timewindow/` is the one subpackage. It parses `--since` and `--until`, and
+imports only the standard library. **When command files call a helper, put the
+helper in a subpackage that imports nothing from the root.** The command file
+then calls it without importing the root package, so the constraint below still
+holds. A consumer's non-CLI packages can call it too, and take no cobra with it.
 
 ## The constraint every feature is designed against
 
