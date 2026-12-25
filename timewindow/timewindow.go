@@ -51,9 +51,9 @@ const (
 type Bound struct {
 	text string
 	form form
-	// days is a span's calendar part and clock its remainder. Days step the
-	// calendar, so 1d at 09:00 is 09:00 the day before across a change of
-	// offset too.
+	// days holds a span written in d or w, and clock a span written in s, m
+	// or h. Only one is set. Days step the calendar, so 1d at 09:00 is 09:00
+	// the day before across a change of offset too.
 	days  int
 	clock time.Duration
 	// at is a day's first instant, or the instant itself.
