@@ -112,6 +112,7 @@ failure of the program as its own exit 1.
 | Which trace an API request is recorded under | `Execute`, `TraceForwardingTransport` | `TRACEPARENT`, `TRACESTATE` and `BAGGAGE`, and each request's context |
 | How the tool updates itself, and says when it is behind | `UpdateCommand`, `Execute`, `StartsNoUpdateCheck` | goselfupdate's config, the repository's releases, and the no-update-check annotation |
 | How long text reaches a flag without quoting it | `WithTextFileFlags` | the flag names the tool passes, and each command's local flags |
+| Which instants `--since 7d --until 2026-10-07` names | `timewindow.Parse`, `timewindow.ParseBound` | the two flags' text, and the now the tool passes |
 
 ## `ErrUsage` — a typing mistake exits 2, and a command that ran and failed exits 1
 
@@ -482,6 +483,53 @@ dropped, as `"$(cat file)"` drops them. So a blank file sets the empty value.
 One option, rather than a flag helper in each command file, keeps the spelling
 the same across every tool that uses it. Someone who used `--notes-file` in one
 tool guesses it in the next.
+
+## `timewindow` — `--since` and `--until` name the same instants in every tool
+
+Many tools bound a read with `--since` and `--until`. When each tool parses
+them itself, two tools soon disagree about what `7d` means. The `timewindow`
+subpackage reads both flags once. Someone can then pass one window to several
+tools, and every tool reads the same instants.
+
+```go
+import "github.com/datapointchris/goclikit/timewindow"
+
+cmd.Flags().String("since", "", "Only rows at or after this: "+timewindow.Forms)
+cmd.Flags().String("until", "", "Only rows before this; a day includes all of it")
+
+window, err := timewindow.Parse(since, until, time.Now())
+if err != nil {
+ return goclikit.UsageError(err)
+}
+rows := store.Read(window.Since, window.Until)
+```
+
+Each flag takes one of three forms:
+
+| Form | Example | On `--since` | On `--until` |
+| --- | --- | --- | --- |
+| A span back from now | `30m`, `12h`, `7d`, `2w` | that long before `now` | the same |
+| A day | `2026-10-01` | the day's first instant | the next day's first instant |
+| An RFC 3339 instant | `2026-10-01T14:00:00-04:00` | that instant | that instant |
+
+- The span units are `s`, `m`, `h`, `d` and `w`, and `m` is minutes.
+- `d` and `w` step the calendar. `--since 1d` at 09:00 starts at 09:00 the day
+  before, across a daylight-saving change too.
+- `Parse` refuses a month or a year, because neither has a fixed length.
+- `Parse` refuses a span too long for a `time.Duration`.
+- `Parse` refuses a window whose `--since` does not start before its `--until`.
+- An empty text leaves that end open, as a zero `time.Time`.
+- `Parse` reads a day in `now`'s zone. Where the tool declares a zone, pass
+  `now` in that zone.
+
+`Parse` resolves both flags at once. Some programs stay open, as a board does.
+Such a program holds a `Bound` from `ParseBound` and calls `Start(now)` on each
+read, so a span keeps following the clock.
+
+The subpackage imports only the standard library, and nothing from goclikit's
+root. Its errors are plain, and `goclikit.UsageError` is how a tool makes one
+exit 2. It has its own import path, so calling it from a command file leaves
+the root package's one import in `main` as it was.
 
 ## One import, in `main` alone — dropping the package is an edit to one file
 

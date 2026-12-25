@@ -59,5 +59,11 @@
 // README's "One import" section gives the reasoning, and how a command file
 // writes an annotation without importing this package.
 //
+// # Subpackages
+//
+// [github.com/datapointchris/goclikit/timewindow] reads --since and --until
+// into two instants. It imports nothing from this package, so a command file
+// calling it does not count against the one import above.
+//
 // [cobra]: https://github.com/spf13/cobra
 package goclikit
