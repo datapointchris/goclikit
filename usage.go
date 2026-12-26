@@ -10,32 +10,65 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// explained carries a message appended to err's own, leaving the error graph
-// underneath it intact.
+// explained carries what is offered after err's own message, leaving the error
+// graph underneath it intact.
 //
-// The suffix is prose for whoever reads the failure. Nothing branches on it, so
-// a caller matching with [errors.Is] or [errors.As] still finds whatever cobra,
-// pflag or its own FlagErrorFunc produced.
+// The names offered and the command pointed at are fields, and Error builds
+// the prose from them in one place, so they can be read without parsing a
+// sentence. Nothing branches on the prose, so a caller matching with
+// [errors.Is] or [errors.As] still finds whatever cobra, pflag or its own
+// FlagErrorFunc produced.
 type explained struct {
-	err   error
-	extra string
+	err error
+	// offered is the names suggested after err's message, in order.
+	offered []string
+	// continued says offered extends the suggestion block that err's message
+	// already closes with, rather than opening a block of its own.
+	continued bool
+	// usage is the command's use line, or empty where none is shown.
+	usage string
+	// helpFor is the path of the command whose --help the message points at.
+	helpFor string
 }
 
-// Error trims the message before appending, because the suffix opens with its
-// own blank line and cobra's suggestion block closes with a newline — joined
-// raw they leave a two-line gap in the middle of one error.
+// Error trims err's message before appending, because each section opens with
+// its own blank line and cobra's suggestion block closes with a newline —
+// joined raw they leave a two-line gap in the middle of one error.
 func (e explained) Error() string {
-	return strings.TrimRight(e.err.Error(), "\n") + e.extra
+	var message strings.Builder
+	message.WriteString(strings.TrimRight(e.err.Error(), "\n"))
+	switch {
+	case e.continued:
+		for _, name := range e.offered {
+			message.WriteString("\n\t" + name)
+		}
+	case len(e.offered) > 0:
+		message.WriteString("\n\n" + suggestionBlock(e.offered))
+	}
+	message.WriteString("\n\n")
+	if e.usage != "" {
+		message.WriteString("Usage: " + e.usage + "\n")
+	}
+	message.WriteString(helpPointer(e.helpFor))
+	return message.String()
 }
 
 func (e explained) Unwrap() error { return e.err }
 
-// helpPointer names the one command that changes the situation.
+// unknownWord refuses a word that names none of the subcommands of the
+// command at path, worded the way cobra words its own refusal.
+type unknownWord struct{ word, path string }
+
+func (e unknownWord) Error() string {
+	return fmt.Sprintf("unknown command %q for %q", e.word, e.path)
+}
+
+// helpPointer names the one command that changes the situation, by its path.
 //
 // Worded exactly as cobra words it, so a tool reads the same whether the line
 // came from here or from cobra printing it itself.
-func helpPointer(cmd *cobra.Command) string {
-	return fmt.Sprintf("Run '%v --help' for usage.", cmd.CommandPath())
+func helpPointer(path string) string {
+	return fmt.Sprintf("Run '%v --help' for usage.", path)
 }
 
 // suggestionBlock formats names the way cobra formats its own command
@@ -61,13 +94,7 @@ func explainFlagError(cmd *cobra.Command, err error) error {
 		return err
 	}
 
-	sections := make([]string, 0, 2)
-	if names := flagSuggestions(cmd, err); len(names) > 0 {
-		sections = append(sections, suggestionBlock(names))
-	}
-	sections = append(sections, helpPointer(cmd))
-
-	return explained{err: err, extra: "\n\n" + strings.Join(sections, "\n\n")}
+	return explained{err: err, offered: flagSuggestions(cmd, err), helpFor: cmd.CommandPath()}
 }
 
 // explainArgs wraps the positional-argument validator of cmd, so a line it
@@ -112,7 +139,7 @@ func explainArgs(cmd *cobra.Command) {
 		case errors.Is(err, ErrUsage):
 			return err
 		}
-		return usageError{explained{err: err, extra: "\n\nUsage: " + cmd.UseLine() + "\n" + helpPointer(cmd)}}
+		return usageError{explained{err: err, usage: cmd.UseLine(), helpFor: cmd.CommandPath()}}
 	}
 }
 
@@ -150,16 +177,14 @@ func explainCommandError(cmd *cobra.Command, rest []string, err error) error {
 	if err == nil || cmd == nil || !cmd.SilenceErrors {
 		return err
 	}
-	extra := ""
 	word := firstWord(cmd, rest)
-	if paths := exactAlternatives(cmd, word); len(paths) > 0 {
-		if len(cmd.SuggestionsFor(word)) > 0 {
-			extra = "\n\t" + strings.Join(paths, "\n\t")
-		} else {
-			extra = "\n\n" + suggestionBlock(paths)
-		}
+	paths := exactAlternatives(cmd, word)
+	return explained{
+		err:       err,
+		offered:   paths,
+		continued: len(paths) > 0 && len(cmd.SuggestionsFor(word)) > 0,
+		helpFor:   cmd.CommandPath(),
 	}
-	return explained{err: err, extra: extra + "\n\n" + helpPointer(cmd)}
 }
 
 // UnknownCommand is the error for a word that names none of cmd's subcommands:
@@ -185,14 +210,11 @@ func explainCommandError(cmd *cobra.Command, rest []string, err error) error {
 // Read off the error's presence instead, a flag mistake or an argument-count
 // failure on the same line would be answered as a command it never was.
 func UnknownCommand(cmd *cobra.Command, word string) error {
-	refused := fmt.Errorf("unknown command %q for %q", word, cmd.CommandPath())
-	sections := make([]string, 0, 2)
-	names := append(commandSuggestions(cmd, word), exactAlternatives(cmd, word)...)
-	if len(names) > 0 {
-		sections = append(sections, suggestionBlock(names))
-	}
-	sections = append(sections, helpPointer(cmd))
-	return usageError{explained{err: refused, extra: "\n\n" + strings.Join(sections, "\n\n")}}
+	return usageError{explained{
+		err:     unknownWord{word: word, path: cmd.CommandPath()},
+		offered: append(commandSuggestions(cmd, word), exactAlternatives(cmd, word)...),
+		helpFor: cmd.CommandPath(),
+	}}
 }
 
 // exactAlternatives is every line offered for a word that names exactly

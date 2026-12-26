@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // Cobra parses a namespace's flags before it validates the namespace's
@@ -36,27 +37,39 @@ func TestAWordBeforeAnUnknownFlagIsRefusedOnANamespace(t *testing.T) {
 		if !errors.Is(err, ErrUsage) {
 			t.Fatalf("%s: error is not ErrUsage: %v", c.why, err)
 		}
-		message := err.Error()
-		if want := "unknown command \"" + c.refused + "\" for \"" + c.namespace + "\""; !strings.HasPrefix(message, want) {
-			t.Errorf("%s: message does not open refusing the word:\n%s", c.why, message)
+		want := unknownWord{word: c.refused, path: c.namespace}
+		if got := refusalOf(err); got != want {
+			t.Errorf("%s: refused %+v, want %+v: %v", c.why, got, want, err)
 		}
-		if strings.Contains(message, "--json") {
-			t.Errorf("%s: the flag was reported rather than the word:\n%s", c.why, message)
+		var explanation explained
+		if !errors.As(err, &explanation) {
+			t.Fatalf("%s: error carries no explanation: %v", c.why, err)
 		}
-		if !strings.Contains(message, "\t"+c.named) {
-			t.Errorf("%s: the near subcommand %q was not named:\n%s", c.why, c.named, message)
+		if !slices.Equal(explanation.offered, []string{c.named}) {
+			t.Errorf("%s: offered %v, want [%s]", c.why, explanation.offered, c.named)
 		}
 	}
 }
 
-func TestAnUnknownFlagOnANamespaceWithNoWordIsAFlagError(t *testing.T) {
-	message := messageOf(t, namespacedRoot(), "admin", "--json")
+// refusalOf is the word a namespace refused in err, and where, or the zero
+// value where err refuses no word.
+func refusalOf(err error) unknownWord {
+	var refused unknownWord
+	errors.As(err, &refused)
+	return refused
+}
 
-	if strings.HasPrefix(message, "unknown command") {
-		t.Errorf("the flag was not reported:\n%s", message)
+func TestAnUnknownFlagOnANamespaceWithNoWordIsAFlagError(t *testing.T) {
+	withArgs(t, "admin", "--json")
+
+	err := execute(t, namespacedRoot())
+	var missing *pflag.NotExistError
+	if !errors.As(err, &missing) {
+		t.Errorf("the flag was not reported: %v", err)
 	}
-	if !strings.HasSuffix(message, "Run 'demo admin --help' for usage.") {
-		t.Errorf("message does not name the namespace's help:\n%s", message)
+	var explanation explained
+	if !errors.As(err, &explanation) || explanation.helpFor != "demo admin" {
+		t.Errorf("error does not point at the namespace's help: %v", err)
 	}
 }
 
@@ -69,9 +82,11 @@ func TestAnUnmarkedGroupStillReportsTheFlag(t *testing.T) {
 	group.AddCommand(&cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}})
 	root.AddCommand(group)
 
-	message := messageOf(t, root, "group", "lst", "--json")
-	if strings.HasPrefix(message, "unknown command") {
-		t.Errorf("an unmarked group refused its argument:\n%s", message)
+	withArgs(t, "group", "lst", "--json")
+	err := execute(t, root)
+	var missing *pflag.NotExistError
+	if !errors.As(err, &missing) {
+		t.Errorf("an unmarked group did not report the flag: %v", err)
 	}
 }
 
@@ -97,8 +112,8 @@ func TestAHandMarkedNamespaceWithNoRunFunctionRefusesAWord(t *testing.T) {
 	if !errors.Is(err, ErrUsage) {
 		t.Fatalf("error is not ErrUsage: %v", err)
 	}
-	if want := `unknown command "lst" for "demo hand"`; !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("message does not open %q:\n%s", want, err)
+	if got, want := refusalOf(err), (unknownWord{word: "lst", path: "demo hand"}); got != want {
+		t.Errorf("refused %+v, want %+v: %v", got, want, err)
 	}
 }
 
@@ -114,8 +129,8 @@ func TestAsNamespaceRefusesAWordUnderCobrasOwnExecute(t *testing.T) {
 	if !errors.Is(err, ErrUsage) {
 		t.Fatalf("error is not ErrUsage: %v", err)
 	}
-	if want := `unknown command "uodate" for "demo admin"`; !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("message does not open %q:\n%s", want, err)
+	if got, want := refusalOf(err), (unknownWord{word: "uodate", path: "demo admin"}); got != want {
+		t.Errorf("refused %+v, want %+v: %v", got, want, err)
 	}
 }
 
@@ -154,8 +169,8 @@ func TestAHandWrittenNamespaceAnnotationWorksTheSame(t *testing.T) {
 	withArgs(t, "hand", "lst", "--json")
 
 	err := execute(t, handMarkedRoot())
-	if want := `unknown command "lst" for "demo hand"`; err == nil || !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("got:\n%v\n\nwant it to open:\n%s", err, want)
+	if got, want := refusalOf(err), (unknownWord{word: "lst", path: "demo hand"}); got != want {
+		t.Errorf("refused %+v, want %+v: %v", got, want, err)
 	}
 }
 
@@ -215,8 +230,8 @@ func TestAWordWithHelpIsRefusedOnANamespace(t *testing.T) {
 		if !errors.Is(err, ErrUsage) {
 			t.Fatalf("%v: error is not ErrUsage: %v", c.args, err)
 		}
-		if want := "unknown command \"" + c.refused + "\" for \"" + c.namespace + "\""; !strings.HasPrefix(err.Error(), want) {
-			t.Errorf("%v: message does not open %q:\n%s", c.args, want, err)
+		if got, want := refusalOf(err), (unknownWord{word: c.refused, path: c.namespace}); got != want {
+			t.Errorf("%v: refused %+v, want %+v: %v", c.args, got, want, err)
 		}
 	}
 }

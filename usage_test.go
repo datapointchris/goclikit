@@ -40,60 +40,50 @@ func messageOf(t *testing.T, root *cobra.Command, args ...string) string {
 	return err.Error()
 }
 
-// The defect this package is the canonical fix for: the parser knows the flag
-// set and reports only the token it rejected.
-func TestAnUnknownFlagNamesTheNearMatches(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "--ownd")
+// explanationOf runs root on args and returns what its error offered and
+// pointed at.
+func explanationOf(t *testing.T, root *cobra.Command, args ...string) explained {
+	t.Helper()
+	withArgs(t, args...)
 
-	for _, want := range []string{"Did you mean this?", "--owned"} {
-		if !strings.Contains(message, want) {
-			t.Errorf("message does not carry %q:\n%s", want, message)
+	var explanation explained
+	if err := execute(t, root); !errors.As(err, &explanation) {
+		t.Fatalf("%v: error carries no explanation: %v", args, err)
+	}
+	return explanation
+}
+
+// The parser knows the flag set and reports only the token it rejected. Each
+// line here is answered with the near flags alone, never the whole flag set,
+// and with the help of the command that was actually being run rather than the
+// root. That pointer stays even where no guess is offered, because it is what
+// lists the alternatives.
+func TestAFlagErrorOffersTheNearFlagsAndTheCommandsHelp(t *testing.T) {
+	for _, c := range []struct {
+		why     string
+		typed   string
+		tune    func(root *cobra.Command)
+		offered []string
+	}{
+		{why: "a near flag, not the whole set", typed: "--ownd", offered: []string{"--owned"}},
+		{why: "a hidden flag is not part of the surface", typed: "--internl"},
+		{why: "nothing near", typed: "--xyzzy"},
+		// Every long flag is within two edits of one character.
+		{why: "a shorthand", typed: "-q"},
+		// A consumer turns them off on the root, which is where cobra reads it.
+		{why: "suggestions off", typed: "--ownd", tune: func(root *cobra.Command) { root.DisableSuggestions = true }},
+	} {
+		root := searchRoot()
+		if c.tune != nil {
+			c.tune(root)
 		}
-	}
-}
-
-// Near matches, not the whole flag set. A wide flag surface would otherwise
-// answer one typo with a wall, and the pointer names the command that prints
-// all of them.
-func TestAnUnknownFlagDoesNotNameEveryFlag(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "--ownd")
-
-	for _, unwanted := range []string{"--reference", "--limit"} {
-		if strings.Contains(message, unwanted) {
-			t.Errorf("message names the whole flag set, including %q:\n%s", unwanted, message)
+		explanation := explanationOf(t, root, "search", c.typed)
+		if !slices.Equal(explanation.offered, c.offered) {
+			t.Errorf("%s: offered %v, want %v", c.why, explanation.offered, c.offered)
 		}
-	}
-}
-
-// A hidden flag is not part of the surface a mistyped line was aiming at.
-func TestAHiddenFlagIsNeverSuggested(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "--internl")
-
-	if strings.Contains(message, "--internal") {
-		t.Errorf("a hidden flag was suggested:\n%s", message)
-	}
-}
-
-// The third thing an error owes: the one command that changes the situation,
-// naming the command that was actually being run rather than the root.
-func TestAnUnknownFlagNamesTheCommandThatListsThem(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "--ownd")
-
-	if want := "Run 'demo search --help' for usage."; !strings.Contains(message, want) {
-		t.Errorf("message does not carry %q:\n%s", want, message)
-	}
-}
-
-// Nothing close is still worth answering, because the pointer is what lists
-// the alternatives when no guess is good enough to offer.
-func TestAFlagErrorWithNoNearMatchStillNamesTheNextCommand(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "--xyzzy")
-
-	if strings.Contains(message, "Did you mean this?") {
-		t.Errorf("a guess was offered for a token nothing resembles:\n%s", message)
-	}
-	if want := "Run 'demo search --help' for usage."; !strings.Contains(message, want) {
-		t.Errorf("message does not carry %q:\n%s", want, message)
+		if explanation.helpFor != "demo search" {
+			t.Errorf("%s: points at %q's help, want demo search", c.why, explanation.helpFor)
+		}
 	}
 }
 
@@ -114,42 +104,11 @@ func TestANearNameIsSimilarToWhatWasTypedNotJustFewEditsAway(t *testing.T) {
 	}
 }
 
-// A shorthand is one character, so every long flag is within two edits of it
-// and a suggestion list would be the whole flag set.
-func TestAShorthandMistakeIsNotAnsweredWithGuesses(t *testing.T) {
-	message := messageOf(t, searchRoot(), "search", "-q")
-
-	if strings.Contains(message, "Did you mean this?") {
-		t.Errorf("a shorthand was answered with long-flag guesses:\n%s", message)
-	}
-	if want := "Run 'demo search --help' for usage."; !strings.Contains(message, want) {
-		t.Errorf("message does not carry %q:\n%s", want, message)
-	}
-}
-
-// A consumer that turned suggestions off for commands meant it for the whole
-// command line. It turns them off on the root, which is where cobra reads it.
-func TestDisableSuggestionsSilencesTheFlagGuesses(t *testing.T) {
-	root := searchRoot()
-	root.DisableSuggestions = true
-
-	message := messageOf(t, root, "search", "--ownd")
-
-	if strings.Contains(message, "Did you mean this?") {
-		t.Errorf("suggestions survived DisableSuggestions:\n%s", message)
-	}
-	if want := "Run 'demo search --help' for usage."; !strings.Contains(message, want) {
-		t.Errorf("the pointer is not a suggestion and should have survived:\n%s", message)
-	}
-}
-
-// The defect measured between two tools sharing this bootstrap: one showed the
-// pointer on an unknown command and the other did not.
+// Two tools sharing this bootstrap once differed here: one showed the pointer
+// on an unknown command and the other did not.
 func TestAnUnknownCommandNamesTheCommandThatListsThem(t *testing.T) {
-	message := messageOf(t, searchRoot(), "wat")
-
-	if want := "Run 'demo --help' for usage."; !strings.Contains(message, want) {
-		t.Errorf("message does not carry %q:\n%s", want, message)
+	if got := explanationOf(t, searchRoot(), "wat").helpFor; got != "demo" {
+		t.Errorf("points at %q's help, want demo", got)
 	}
 }
 
@@ -158,11 +117,15 @@ func TestAnUnknownCommandNamesTheCommandThatListsThem(t *testing.T) {
 func TestTheCommandPointerIsNotAddedWhenCobraPrintsItAlready(t *testing.T) {
 	root := searchRoot()
 	root.SilenceErrors = false
+	withArgs(t, "wat")
 
-	message := messageOf(t, root, "wat")
-
-	if strings.Contains(message, "for usage.") {
-		t.Errorf("the pointer was added on top of cobra's own:\n%s", message)
+	err := execute(t, root)
+	if err == nil {
+		t.Fatal("an unknown command returned no error")
+	}
+	var explanation explained
+	if errors.As(err, &explanation) {
+		t.Errorf("the pointer to %q was added on top of cobra's own", explanation.helpFor)
 	}
 }
 
@@ -234,19 +197,16 @@ func TestAWordANamespaceRefusesNamesTheNearSubcommands(t *testing.T) {
 		if !errors.Is(err, ErrUsage) {
 			t.Fatalf("%s: error is not ErrUsage: %v", c.why, err)
 		}
-		message := err.Error()
+		var explanation explained
+		if !errors.As(err, &explanation) {
+			t.Fatalf("%s: error carries no explanation: %v", c.why, err)
+		}
 		namespace := strings.Join(append([]string{"demo"}, c.args[:len(c.args)-1]...), " ")
-		if want := "Run '" + namespace + " --help' for usage."; !strings.HasSuffix(message, want) {
-			t.Errorf("%s: message does not end naming %q:\n%s", c.why, want, message)
+		if explanation.helpFor != namespace {
+			t.Errorf("%s: points at %q's help, want %q", c.why, explanation.helpFor, namespace)
 		}
-		_, block, offered := strings.Cut(message, "Did you mean this?")
-		if offered != (len(c.named) > 0) {
-			t.Errorf("%s: offered a block %v, want %v:\n%s", c.why, offered, len(c.named) > 0, message)
-			continue
-		}
-		block, _, _ = strings.Cut(block, "Run '")
-		if got := strings.Fields(block); !slices.Equal(got, c.named) {
-			t.Errorf("%s: offered %v, want %v", c.why, got, c.named)
+		if !slices.Equal(explanation.offered, c.named) {
+			t.Errorf("%s: offered %v, want %v", c.why, explanation.offered, c.named)
 		}
 	}
 }
