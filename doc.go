@@ -1,38 +1,16 @@
 // Package goclikit is what a cobra CLI's main calls instead of
 // [cobra.Command.Execute].
 //
-// A bare cobra tree leaves five things to each program, and every program
-// that answers them separately answers them differently. This package answers
-// them once:
+// A bare cobra tree leaves the same questions to each program. Every program
+// that answers them separately answers them differently, so this package
+// answers them once. Which exit code a mistyped line gets, which flag was
+// meant, and what to run after a not-found are among them. The README's
+// "Which surface answers which question" table lists every question beside
+// the function or option that answers it.
 //
-//   - Exit codes. Cobra returns a mistyped command line and a command that ran
-//     and failed as the same kind of error, so both exit 1. [Execute]
-//     classifies the first as [ErrUsage] and the caller selects 2.
-//   - Alternatives. Cobra names the token it rejected and stops, without the
-//     flags it had just consulted. [Execute] appends the near matches. A
-//     command marked with [AsNamespace] refuses an unknown word with the near
-//     subcommands, and a namespace with a run function of its own returns
-//     [UnknownCommand] to say the same. A word naming a command further down
-//     the tree is answered with that command's full path, by a namespace or by
-//     a root that sets SilenceErrors.
-//   - The next command. Cobra prints "Run '... --help' for usage" only where
-//     the resolved command has not silenced its own error output, which is a
-//     field set for unrelated reasons. [Execute] puts it in the error, so
-//     every tool prints it exactly once.
-//   - Recovery from a missing resource. A tool that cannot list its corpus can
-//     still name the command that searches it. [WithRecoveryHints] records
-//     those commands and [Execute] attaches them, with the tool supplying a
-//     [NotFoundFunc] to say what a not-found looks like.
-//   - The trace it was started under. A CLI run by a traced job inherits
-//     TRACEPARENT, TRACESTATE and BAGGAGE. [Execute] extracts them into the
-//     context every command runs under, and [TraceForwardingTransport] sends
-//     them on each API request, so the API's span sits under whatever ran the
-//     CLI.
-//
-// The update command is the sixth thing, and it is the reason
-// [github.com/datapointchris/goselfupdate] is a dependency rather than a
-// sibling: [UpdateCommand] returns the subcommand and [Execute] races the
-// version check alongside whatever else was typed.
+// [UpdateCommand] is the reason [github.com/datapointchris/goselfupdate] is a
+// dependency rather than a sibling. It returns the update subcommand, and
+// [Execute] races the version check alongside whatever else was typed.
 //
 // # One import, in main alone
 //
