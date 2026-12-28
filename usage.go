@@ -3,6 +3,7 @@ package goclikit
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -114,19 +115,20 @@ func explainFlagError(cmd *cobra.Command, err error) error {
 // explanation, and only the mark is added.
 //
 // Cobra's NoArgs calls a word on a command with no subcommands an unknown
-// command, which names a subcommand that command never had. That refusal is
-// recognized by comparing its message with cobra's exact wording, then reworded
-// to say the command takes no arguments. A cobra release that rewords it keeps
-// cobra's sentence here, and the test of the reworded line fails.
+// command, which names a subcommand that command never had. Its refusal is a
+// plain error with nothing to match but its prose, so the validator is
+// recognized instead: where it is cobra.NoArgs itself, the refusal is reworded
+// to say the command takes no arguments. A validator composing NoArgs with
+// another keeps cobra's wording.
 func explainArgs(cmd *cobra.Command) {
 	validate := cmd.Args
 	if validate == nil {
 		return
 	}
+	isNoArgs := reflect.ValueOf(validate).Pointer() == reflect.ValueOf(cobra.NoArgs).Pointer()
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		err := validate(cmd, args)
-		if err != nil && len(args) > 0 && !cmd.HasSubCommands() &&
-			err.Error() == fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath()) {
+		if err != nil && isNoArgs && len(args) > 0 && !cmd.HasSubCommands() {
 			err = fmt.Errorf("%s takes no arguments, and was given %q", cmd.CommandPath(), args[0])
 		}
 		switch {
