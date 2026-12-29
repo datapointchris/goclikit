@@ -121,6 +121,9 @@ func TestTheCommandExecuteResolvesIsTheCommandCobraRuns(t *testing.T) {
 	}
 }
 
+// The nearest annotated ancestor replaces the outer one, so the project list's
+// hint is absent from the exact message. Accumulating would send someone
+// looking for a missing item after the project list.
 func TestANotFoundNamesTheSubjectAndTheNearestHints(t *testing.T) {
 	withArgs(t, "projects", "items", "show", "999999")
 	err := executeWith(t, notFoundRoot(missing("item 999999 not found")), WithNotFound(apiClassifier))
@@ -144,20 +147,6 @@ func TestAHintNamingNoCommandIsLeftOut(t *testing.T) {
 	want := "item 999999 not found\n  " + searchHint + "\n  " + listHint
 	if err == nil || err.Error() != want {
 		t.Fatalf("got:\n%v\n\nwant:\n%s", err, want)
-	}
-}
-
-// The nearest annotated ancestor replaces the outer one. Accumulating would
-// send someone looking for a missing item after the project list.
-func TestTheOuterGroupsHintsAreNotAdded(t *testing.T) {
-	withArgs(t, "projects", "items", "show", "999999")
-	err := executeWith(t, notFoundRoot(missing("item 999999 not found")), WithNotFound(apiClassifier))
-
-	if err == nil {
-		t.Fatal("expected the not-found")
-	}
-	if got := err.Error(); contains(got, groupHint) {
-		t.Fatalf("the outer group's hint accumulated:\n%s", got)
 	}
 }
 
@@ -320,16 +309,4 @@ func TestAHandWrittenAnnotationWorksTheSame(t *testing.T) {
 	if want := "item 1 not found\n  " + hint; err == nil || err.Error() != want {
 		t.Fatalf("got:\n%v\n\nwant:\n%s", err, want)
 	}
-}
-
-func contains(haystack, needle string) bool {
-	return len(needle) > 0 && len(haystack) >= len(needle) &&
-		func() bool {
-			for i := 0; i+len(needle) <= len(haystack); i++ {
-				if haystack[i:i+len(needle)] == needle {
-					return true
-				}
-			}
-			return false
-		}()
 }
