@@ -289,14 +289,16 @@ For an annotation written by hand, `Execute` installs the run function on the
 command it resolved, which is the one cobra runs.
 
 A namespace keeps a run function of its own. `UnknownCommand` is the refusal it
-returns, carrying the near subcommands by the same rule, and the pointer:
+returns, carrying the near subcommands by the same rule, and the pointer. Pass
+the words after the refused one too. When a verb was typed before its group, as
+`tool list issues`, the refusal then offers `tool issues list` alone:
 
 ```go
 RunE: func(cmd *cobra.Command, args []string) error {
     if len(args) == 0 {
         return printSummary(cmd)
     }
-    return goclikit.UnknownCommand(cmd, args[0])
+    return goclikit.UnknownCommand(cmd, args[0], args[1:]...)
 },
 ```
 

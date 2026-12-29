@@ -261,6 +261,38 @@ func TestAWordNamingADeeperCommandIsNamedByItsPath(t *testing.T) {
 	}
 }
 
+// A verb and its group typed in the other order name one command exactly, so
+// that command is offered alone rather than among every command named by the
+// verb. Without the group's word the verb is still answered with all of them.
+func TestAVerbTypedBeforeItsGroupIsAnsweredWithThatOneCommand(t *testing.T) {
+	tree := func() *cobra.Command {
+		run := func(*cobra.Command, []string) {}
+		root := AsNamespace(&cobra.Command{Use: "demo", Args: cobra.ArbitraryArgs, SilenceErrors: true, SilenceUsage: true})
+		root.SetOut(io.Discard)
+		root.SetErr(io.Discard)
+		issues := AsNamespace(&cobra.Command{Use: "issues"})
+		tools := AsNamespace(&cobra.Command{Use: "tools"})
+		issues.AddCommand(&cobra.Command{Use: "list", Run: run})
+		tools.AddCommand(&cobra.Command{Use: "list", Run: run})
+		root.AddCommand(issues, tools)
+		return root
+	}
+	for _, c := range []struct {
+		why   string
+		args  []string
+		named []string
+	}{
+		{why: "the group after the verb", args: []string{"list", "tools"}, named: []string{"demo tools list"}},
+		{why: "a flag after both", args: []string{"list", "tools", "--json"}, named: []string{"demo tools list"}},
+		{why: "the verb alone", args: []string{"list"}, named: []string{"demo issues list", "demo tools list"}},
+		{why: "a group without the verb", args: []string{"show", "tools"}, named: nil},
+	} {
+		if got := explanationOf(t, tree(), c.args...).offered; !slices.Equal(got, c.named) {
+			t.Errorf("%s: offered %v, want %v", c.why, got, c.named)
+		}
+	}
+}
+
 func TestTheVersionWordIsAnsweredWithTheVersionFlag(t *testing.T) {
 	for _, c := range []struct {
 		why   string

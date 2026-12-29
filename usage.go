@@ -204,19 +204,57 @@ func explainCommandError(cmd *cobra.Command, rest []string, err error) error {
 //		if len(args) == 0 {
 //			return printSummary(cmd)
 //		}
-//		return goclikit.UnknownCommand(cmd, args[0])
+//		return goclikit.UnknownCommand(cmd, args[0], args[1:]...)
 //	},
 //
 // The alternatives are in the error rather than added by [Execute] afterwards,
 // because only the namespace knows the word was refused for naming nothing.
 // Read off the error's presence instead, a flag mistake or an argument-count
 // failure on the same line would be answered as a command it never was.
-func UnknownCommand(cmd *cobra.Command, word string) error {
+//
+// after is what the line held past word, and may be left off. Where its first
+// word names a subcommand of cmd that holds a command named word, the two were
+// typed in the other order, as `tool list issues` for `tool issues list`. That
+// one command is then offered alone, because every other command named word is
+// a guess beside it.
+func UnknownCommand(cmd *cobra.Command, word string, after ...string) error {
+	offered := swappedCommand(cmd, word, after)
+	if offered == nil {
+		offered = append(commandSuggestions(cmd, word), exactAlternatives(cmd, word)...)
+	}
 	return usageError{explained{
 		err:     unknownWord{word: word, path: cmd.CommandPath()},
-		offered: append(commandSuggestions(cmd, word), exactAlternatives(cmd, word)...),
+		offered: offered,
 		helpFor: cmd.CommandPath(),
 	}}
+}
+
+// swappedCommand is the path of the command that word and the first word of
+// after name in the other order, or nil where they name none or suggestions
+// are off.
+func swappedCommand(cmd *cobra.Command, word string, after []string) []string {
+	if _, on := suggestionDistance(cmd); !on || len(after) == 0 {
+		return nil
+	}
+	group := availableSubcommand(cmd, after[0])
+	if group == nil {
+		return nil
+	}
+	if verb := availableSubcommand(group, word); verb != nil {
+		return []string{verb.CommandPath()}
+	}
+	return nil
+}
+
+// availableSubcommand is the subcommand of cmd whose name or alias is word,
+// or nil where none is, or where the one there is hidden or deprecated.
+func availableSubcommand(cmd *cobra.Command, word string) *cobra.Command {
+	for _, sub := range cmd.Commands() {
+		if sub.IsAvailableCommand() && (sub.Name() == word || sub.HasAlias(word)) {
+			return sub
+		}
+	}
+	return nil
 }
 
 // exactAlternatives is every line offered for a word that names exactly

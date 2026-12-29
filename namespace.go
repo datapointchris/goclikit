@@ -73,7 +73,7 @@ func runNamespace(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return cmd.Help()
 	}
-	return UnknownCommand(cmd, args[0])
+	return UnknownCommand(cmd, args[0], args[1:]...)
 }
 
 // refuseWordWithHelp answers a request for help on a namespace for the word
@@ -185,5 +185,5 @@ func refuseWordBeforeFlag(cmd *cobra.Command) error {
 	if len(words) == 0 {
 		return nil
 	}
-	return UnknownCommand(cmd, words[0])
+	return UnknownCommand(cmd, words[0], words[1:]...)
 }
