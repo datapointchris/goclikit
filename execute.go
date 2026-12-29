@@ -251,8 +251,16 @@ func Execute(ctx context.Context, root *cobra.Command, config autoupdate.Config,
 	//
 	// The caller's handler is not consulted for a word a namespace refuses,
 	// because that line is answered for the word and reports no flag error.
-	previous := root.FlagErrorFunc()
-	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+	//
+	// Set on the resolved command, whose flags cobra parses. Cobra calls a
+	// command's own handler ahead of any ancestor's, so one set on the root
+	// alone is never reached from a command that set its own.
+	handled := root
+	if target != nil && findErr == nil {
+		handled = target
+	}
+	previous := handled.FlagErrorFunc()
+	handled.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		if refused := refuseWordBeforeFlag(cmd); refused != nil {
 			return refused
 		}

@@ -72,6 +72,12 @@ func TestAFlagErrorOffersTheNearFlagsAndTheCommandsHelp(t *testing.T) {
 		{why: "a shorthand", typed: "-q"},
 		// A consumer turns them off on the root, which is where cobra reads it.
 		{why: "suggestions off", typed: "--ownd", tune: func(root *cobra.Command) { root.DisableSuggestions = true }},
+		// Cobra calls a command's own handler ahead of the root's, so a wrapper on
+		// the root alone never sees this line.
+		{why: "the command sets its own handler", typed: "--ownd", offered: []string{"--owned"}, tune: func(root *cobra.Command) {
+			search, _, _ := root.Find([]string{"search"})
+			search.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return err })
+		}},
 	} {
 		root := searchRoot()
 		if c.tune != nil {
